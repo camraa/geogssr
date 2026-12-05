@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Camra_Geogssr",
+  "version": "2.5.0",
+  "description": "Coordinate extraction, precision snapping, score-target placement, red-dot assist, streamer mode, rebindable hotkeys and auto-play for GeoGuessr.",
+  "author": "1skf",
+  "permissions": ["storage", "activeTab", "scripting"],
+  "host_permissions": ["https://www.geoguessr.com/*"],
+  "action": {
+    "default_title": "Camra_Geogssr",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.geoguessr.com/*"],
+      "js": ["content.js"],
+      "all_frames": true,
+      "run_at": "document_end"
+    },
+    {
+      "matches": ["https://www.geoguessr.com/*"],
+      "js": ["xhr_inject.js"],
+      "world": "MAIN",
+      "all_frames": true,
+      "run_at": "document_start"
+    }
+  ]
+}

@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      width: 300px;
+      margin: 0;
+      padding: 14px 16px;
+      font-family: "Segoe UI", system-ui, sans-serif;
+      background: #14161a;
+      color: #e8e8e8;
+    }
+    h1 {
+      font-size: 13px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: #8a8f98;
+      margin: 0 0 12px;
+    }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      font-size: 13px;
+    }
+    .val {
+      font-variant-numeric: tabular-nums;
+      color: #7fd1a0;
+      font-weight: 600;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #7fd1a0;
+      margin: 4px 0 14px;
+    }
+    .hint {
+      font-size: 11px;
+      color: #6b7178;
+      line-height: 1.4;
+      margin-top: 6px;
+    }
+    .toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .toggle input {
+      accent-color: #7fd1a0;
+      width: 16px;
+      height: 16px;
+    }
+    .sep {
+      height: 1px;
+      background: #262a31;
+      margin: 14px 0;
+    }
+    .tiers {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .tiers button {
+      flex: 1;
+      padding: 6px 0;
+      border: 1px solid #30363d;
+      background: #1c1f24;
+      color: #c8cdd4;
+      border-radius: 6px;
+      font: 11px Consolas, monospace;
+      cursor: pointer;
+    }
+    .tiers button.on {
+      background: #2a4a37;
+      border-color: #7fd1a0;
+      color: #7fd1a0;
+    }
+    .binds {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 6px 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .binds span {
+      font-size: 12px;
+      color: #b9c0c8;
+    }
+    .bindbtn {
+      min-width: 64px;
+      padding: 4px 8px;
+      border: 1px solid #30363d;
+      background: #1c1f24;
+      color: #7fd1a0;
+      border-radius: 5px;
+      font: 11px Consolas, monospace;
+      cursor: pointer;
+    }
+    .bindbtn.listening {
+      background: #3d2a2a;
+      border-color: #e06c6c;
+      color: #ff9a9a;
+    }
+    .footer {
+      margin-top: 16px;
+      padding-top: 10px;
+      border-top: 1px solid #262a31;
+      text-align: center;
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      color: #6b7178;
+    }
+    #streamerOpts.off {
+      opacity: 0.35;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>Camra_Geogssr</h1>
+
+  <div class="toggle">
+    <input type="checkbox" id="enabled" />
+    <label for="enabled">Enable</label>
+  </div>
+
+  <div class="row">
+    <span>Decimal places</span>
+    <span class="val" id="dpVal">5</span>
+  </div>
+  <input type="range" id="dp" min="0" max="6" step="1" value="5" />
+  <div class="hint" id="accHint">~1.1 m accuracy</div>
+
+  <div class="sep"></div>
+
+  <div class="row">
+    <span>Target score</span>
+    <span class="val" id="scoreVal">5000</span>
+  </div>
+  <div class="tiers" id="tiers">
+    <button data-score="5000">5000</button>
+    <button data-score="4950">4950</button>
+    <button data-score="4900">4900</button>
+    <button data-score="4850">4850</button>
+  </div>
+  <div class="hint" id="radHint">score-target places inside the matching radius</div>
+
+  <div class="sep"></div>
+
+  <div class="toggle">
+    <input type="checkbox" id="dotMode" />
+    <label for="dotMode">Red dot only (no place)</label>
+  </div>
+  <div class="hint">Draws a red dot at the exact spot. You place the pin yourself.</div>
+
+  <div class="sep"></div>
+
+  <div class="toggle">
+    <input type="checkbox" id="hidePanel" />
+    <label for="hidePanel">Hide status panel permanently</label>
+  </div>
+  <div class="hint">Removes the bottom-left panel entirely. Hotkeys keep working.</div>
+
+  <div class="sep"></div>
+
+  <div class="toggle">
+    <input type="checkbox" id="streamerMode" />
+    <label for="streamerMode">Streamer mode</label>
+  </div>
+  <div class="hint">Hides everything this extension draws from OBS, Discord and any screen recording.</div>
+
+  <div id="streamerOpts">
+    <div class="toggle">
+      <input type="checkbox" id="maskBottom" />
+      <label for="maskBottom">Mask bottom-right map area</label>
+    </div>
+    <div class="hint">Covers the minimap corner with a plain block so no map state is visible on stream.</div>
+  </div>
+
+  <div class="sep"></div>
+
+  <div class="toggle">
+    <input type="checkbox" id="autoPlay" />
+    <label for="autoPlay">Auto-play</label>
+  </div>
+  <div class="hint">Starts games, plays rounds with human camera motion, guesses and moves to the next round on its own.</div>
+
+  <div class="sep"></div>
+
+  <div class="row"><span>Hotkeys</span><span class="val" style="font-size:10px">click to rebind</span></div>
+  <div class="binds" id="binds"></div>
+  <button class="bindbtn" id="resetBinds" style="width:100%;margin-top:4px">Reset to defaults</button>
+
+  <div class="footer">made by 1skf on discord</div>
+</body>
+<script src="popup.js"></script>
+</html>

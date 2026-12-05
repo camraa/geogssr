@@ -1,0 +1,15 @@
+# Dead files from earlier builds — not part of the extension
+injected.js
+loader.js
+
+# OS / editor noise
+Thumbs.db
+.DS_Store
+desktop.ini
+*.log
+
+# Never commit credentials
+.env
+.env.*
+*.pem
+*.key
