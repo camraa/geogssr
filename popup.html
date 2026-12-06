@@ -195,6 +195,31 @@
   <div class="binds" id="binds"></div>
   <button class="bindbtn" id="resetBinds" style="width:100%;margin-top:4px">Reset to defaults</button>
 
+  <div class="sep"></div>
+
+  <div class="row"><span>License</span><span class="val" id="licStatus" style="font-size:10px">loading…</span></div>
+  <div class="hint" id="licDetail">—</div>
+
+  <div id="licSignedOut">
+    <button class="bindbtn" id="licSignIn" style="width:100%;margin-top:6px">Sign in with Google</button>
+  </div>
+
+  <div id="licSignedIn" style="display:none">
+    <div class="tiers" style="margin-top:6px">
+      <button data-plan="monthly" style="font-size:10px">Monthly</button>
+      <button data-plan="yearly" style="font-size:10px">Yearly</button>
+      <button data-plan="lifetime" style="font-size:10px">Lifetime</button>
+    </div>
+    <input type="text" id="licKey" placeholder="LICENSE-KEY-XXXX" style="width:100%;box-sizing:border-box;margin-top:6px;padding:6px 8px;background:#1c1f24;border:1px solid #30363d;border-radius:5px;color:#7fd1a0;font:11px Consolas,monospace" />
+    <div class="tiers" style="margin-top:6px">
+      <button id="licActivate" style="font-size:10px">Activate key</button>
+      <button id="licRefresh" style="font-size:10px">Refresh</button>
+      <button id="licSignOut" style="font-size:10px">Sign out</button>
+    </div>
+  </div>
+
+  <div class="hint" id="licMsg" style="min-height:14px"></div>
+
   <div class="footer">made by 1skf on discord</div>
 </body>
 <script src="popup.js"></script>

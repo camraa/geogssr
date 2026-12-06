@@ -287,6 +287,92 @@
     return roots;
   }
 
+  // ---------------- License gate ----------------
+  // Every placement is a guess, so every placement costs one unit. The free
+  // tier allows a few; past that the server returns 402 and we surface the
+  // paywall instead of placing.
+  let licState = null;
+  let licBusy = false;
+
+  function askBackground(msg) {
+    return new Promise((resolve) => {
+      try {
+        chrome.runtime.sendMessage(msg, (resp) => {
+          if (chrome.runtime.lastError) {
+            resolve({ ok: false, error: chrome.runtime.lastError.message || "no background" });
+            return;
+          }
+          resolve(resp || { ok: false, error: "empty response" });
+        });
+      } catch (e) {
+        resolve({ ok: false, error: String(e && e.message) });
+      }
+    });
+  }
+
+  async function licenseRefresh() {
+    const r = await askBackground({ type: "pp-license-state" });
+    if (r && r.ok && r.state) licState = r.state;
+    renderPanel();
+    return licState;
+  }
+
+  async function licenseConsume() {
+    const r = await askBackground({ type: "pp-license-consume" });
+    if (r && r.allowed) {
+      if (licState) {
+        licState.remaining = r.remaining;
+        if (r.plan) licState.plan = r.plan;
+      }
+      return { allowed: true };
+    }
+    return {
+      allowed: false,
+      reason: (r && r.reason) || "error",
+      detail: (r && r.detail) || ""
+    };
+  }
+
+  function licenseLine() {
+    if (!licState) return "license: loading";
+    if (!licState.signedIn) return "license: not signed in";
+    if (licState.plan && licState.plan !== "free") {
+      return "license: " + licState.plan + (licState.email ? " (" + licState.email + ")" : "");
+    }
+    return "license: free, " + licState.remaining + " left";
+  }
+
+  // Async wrapper used by every placement path so the gate cannot be skipped.
+  async function licensedPlace(useSafe) {
+    if (licBusy) return false;
+    licBusy = true;
+    try {
+      const gate = await licenseConsume();
+      if (!gate.allowed) {
+        if (gate.reason === "paywall") {
+          placeStatus = "paywall: out of free guesses";
+        } else if (gate.reason === "signin") {
+          placeStatus = "sign in required";
+        } else {
+          placeStatus = "license error: " + (gate.detail || gate.reason);
+        }
+        renderPanel();
+        return false;
+      }
+      const ok = placePin(useSafe);
+      if (licState && typeof licState.remaining === "number" && licState.remaining > 0) {
+        licState.remaining -= 1;
+      }
+      renderPanel();
+      return ok;
+    } finally {
+      licBusy = false;
+    }
+  }
+
+  licenseRefresh();
+  setInterval(licenseRefresh, 30000);
+
   function placePin(useSafe) {
     if (lat == null || lng == null) { placeStatus = "no coords"; renderPanel(); return false; }
 
@@ -458,13 +544,18 @@
     }
 
     if (Date.now() >= auto.guessAt) {
-      if (placePin(true)) {
+      licensedPlace(true).then((ok) => {
+        if (!ok) {
+          auto.guessedKey = key;
+          auto.nextAt = Date.now() + 8000;
+          return;
+        }
         setTimeout(submitGuess, 500 + Math.random() * 1400);
         auto.guessedKey = key;
         auto.nextAt = Date.now() + 6000 + Math.random() * 6000;
         placeStatus = "auto: guessed";
         renderPanel();
-      }
+      });
     }
   }
 
@@ -511,6 +602,7 @@
       lines.push("target : " + state.targetScore + " pts  (~" + Math.round(rad) + " m radius)");
     }
     lines.push("place  : " + placeStatus);
+    lines.push(licenseLine());
     if (auto.running) lines.push("auto   : running" + (auto.guessedKey ? " (guessed)" : ""));
     if (discovered.length) lines.push("props  : " + discovered.slice(0, 6).join(", "));
     lines.push("");
@@ -537,11 +629,11 @@
     if (!action) return;
 
     if (action === "place") {
-      placePin(false);
+      licensedPlace(false);
     } else if (action === "placeGuess") {
-      if (placePin(false)) submitGuess();
+      licensedPlace(false).then((ok) => { if (ok) submitGuess(); });
     } else if (action === "scorePlace") {
-      placePin(true);
+      licensedPlace(true);
     } else if (action === "dot") {
       if (state.streamerMode) {
         placeStatus = "dot blocked (streamer mode)";

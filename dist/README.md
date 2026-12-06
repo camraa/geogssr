@@ -146,6 +146,77 @@ binds  : P place / G guess / S score / D dot / R stream / A auto
 made by 1skf on discord
 ```
 
+## License system
+
+Camra_Geogssr is licensed per machine. The popup shows the state and the
+on-screen panel shows a `license :` line.
+
+### How it works
+
+1. **HWID** — on first run the extension computes a SHA-256 fingerprint from
+   user agent, language, CPU cores, device memory, screen size, colour depth,
+   pixel ratio, timezone, a canvas hash and the WebGL vendor/renderer string.
+   It is stored in `chrome.storage.local` as `ppHwid` and never leaves the
+   machine except to the license server.
+2. **Sign in** — the popup opens the server's `/auth/google/start` flow. Google
+   returns to `/auth/google/callback`, the server mints a session JWT and
+   redirects to `license-callback.html?session=…&hwid=…`, which hands the token
+   to the background worker. The token is a signed session, not the Google one.
+3. **Free tier** — `FREE_GUESSES` (default **3**) placements are allowed per
+   HWID. Every placement, score-target placement and auto-play guess consumes
+   one. When the counter hits zero the server answers `402` and the extension
+   refuses to place, showing `paywall: out of free guesses`.
+4. **Paid tier** — Stripe Checkout for monthly / yearly / lifetime. On
+   `checkout.session.completed` the server mints a key, binds it to the
+   `client_reference_id` (the HWID), and the license becomes unlimited.
+5. **Manual keys** — `POST /admin/key` with the `X-Admin-Secret` header mints a
+   key for a given plan. The user pastes it into the popup and clicks
+   **Activate key**. A key binds to the first HWID that activates it.
+
+### Server
+
+`license/server.js` — zero dependencies, Node 18+.
+
+```bash
+cd license
+cp env.example .env      # then fill it in
+node server.js
+```
+
+Endpoints:
+
+| Method | Path | Purpose |
+|--------|------|---------|
+| GET | `/health` | liveness + configured plans |
+| GET | `/auth/google/start` | begins OAuth, needs `redirect` and `hwid` |
+| GET | `/auth/google/callback` | exchanges the code, redirects back with a session |
+| POST | `/license/status` | plan, remaining, used, expires |
+| POST | `/license/consume` | spends one guess, `402` when exhausted |
+| POST | `/license/activate` | binds a key to the caller's HWID |
+| POST | `/stripe/checkout` | creates a Checkout session |
+| POST | `/stripe/webhook` | signature-verified, mints and binds a key |
+| POST | `/admin/key` | manual key minting, `X-Admin-Secret` required |
+
+Required environment: `JWT_SECRET`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET`, `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`,
+`ADMIN_SECRET`. The Google redirect URI must match `BASE_URL` exactly.
+
+### Extension files
+
+- `license-client.js` — HWID, API calls, gating logic (loaded by the worker).
+- `background.js` — service worker, owns session storage, answers
+  `pp-license-state`, `pp-license-consume` and `pp-license-action`.
+- `license-callback.html` / `license-callback.js` — the OAuth landing page.
+
+### Honest limits
+
+The HWID is a browser fingerprint, not a hardware attestation. A determined
+user can spoof it and re-farm free guesses. What it does do is stop casual
+sharing of one licence across many machines. Client-side gating can also be
+bypassed by editing `content.js` — the server only enforces the counter, so a
+patched client that skips `licensedPlace()` still works offline. Treat this as
+licence accounting for honest users, not as DRM.
+
 ## Architecture
 
 - `xhr_inject.js` — runs in the page's **MAIN** world. Hooks `XMLHttpRequest`

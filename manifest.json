@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Camra_Geogssr",
-  "version": "2.5.0",
+  "version": "2.6.0",
   "description": "Coordinate extraction, precision snapping, score-target placement, red-dot assist, streamer mode, rebindable hotkeys and auto-play for GeoGuessr.",
   "author": "1skf",
   "permissions": ["storage", "activeTab", "scripting"],
@@ -9,6 +9,9 @@
   "action": {
     "default_title": "Camra_Geogssr",
     "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
   },
   "content_scripts": [
     {

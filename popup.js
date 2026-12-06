@@ -246,4 +246,107 @@ resetBindsEl.addEventListener("click", () => {
   renderBinds();
 });
 
+// ---------------- License UI ----------------
+const licStatusEl = document.getElementById("licStatus");
+const licDetailEl = document.getElementById("licDetail");
+const licMsgEl = document.getElementById("licMsg");
+const licSignedOut = document.getElementById("licSignedOut");
+const licSignedIn = document.getElementById("licSignedIn");
+const licSignInBtn = document.getElementById("licSignIn");
+const licSignOutBtn = document.getElementById("licSignOut");
+const licActivateBtn = document.getElementById("licActivate");
+const licRefreshBtn = document.getElementById("licRefresh");
+const licKeyEl = document.getElementById("licKey");
+
+function bg(msg) {
+  return new Promise((resolve) => {
+    try {
+      chrome.runtime.sendMessage(msg, (resp) => {
+        if (chrome.runtime.lastError) {
+          resolve({ ok: false, error: chrome.runtime.lastError.message || "no background" });
+          return;
+        }
+        resolve(resp || { ok: false, error: "empty response" });
+      });
+    } catch (e) {
+      resolve({ ok: false, error: String(e && e.message) });
+    }
+  });
+}
+
+function renderLicense(st) {
+  if (!st) {
+    licStatusEl.textContent = "unavailable";
+    return;
+  }
+  licSignedOut.style.display = st.signedIn ? "none" : "block";
+  licSignedIn.style.display = st.signedIn ? "block" : "none";
+
+  if (!st.signedIn) {
+    licStatusEl.textContent = "signed out";
+    licDetailEl.textContent = "Sign in to get your free guesses, then a key for more.";
+    return;
+  }
+
+  if (st.plan && st.plan !== "free") {
+    licStatusEl.textContent = st.plan;
+    const exp = st.expires ? new Date(st.expires).toLocaleDateString() : "never";
+    licDetailEl.textContent = "expires " + exp + (st.email ? " · " + st.email : "");
+  } else {
+    licStatusEl.textContent = st.remaining + " free left";
+    licDetailEl.textContent = (st.email || "signed in") + " · used " + st.used;
+  }
+}
+
+async function loadLicense() {
+  const r = await bg({ type: "pp-license-state" });
+  if (r && r.ok) renderLicense(r.state);
+  else licStatusEl.textContent = "error";
+}
+
+licSignInBtn.addEventListener("click", async () => {
+  const r = await bg({ type: "pp-license-action", action: "signin" });
+  if (!r.ok) licMsgEl.textContent = r.error || "sign-in failed";
+  else licMsgEl.textContent = "Complete the Google sign-in in the new tab.";
+});
+
+licSignOutBtn.addEventListener("click", async () => {
+  await bg({ type: "pp-license-action", action: "signout" });
+  licMsgEl.textContent = "Signed out.";
+  loadLicense();
+});
+
+licRefreshBtn.addEventListener("click", async () => {
+  const r = await bg({ type: "pp-license-action", action: "refresh" });
+  if (r && r.ok) {
+    renderLicense(r.state);
+    licMsgEl.textContent = "Refreshed.";
+  } else {
+    licMsgEl.textContent = (r && r.error) || "refresh failed";
+  }
+});
+
+licActivateBtn.addEventListener("click", async () => {
+  const key = (licKeyEl.value || "").trim();
+  if (!key) { licMsgEl.textContent = "Enter a key first."; return; }
+  const r = await bg({ type: "pp-license-action", action: "activate", key: key });
+  if (r && r.ok) {
+    licMsgEl.textContent = "Activated: " + r.plan;
+    licKeyEl.value = "";
+    loadLicense();
+  } else {
+    licMsgEl.textContent = (r && r.error) || "activation failed";
+  }
+});
+
+for (const btn of document.querySelectorAll("[data-plan]")) {
+  btn.addEventListener("click", async () => {
+    const r = await bg({ type: "pp-license-action", action: "checkout", plan: btn.dataset.plan });
+    if (r && r.ok) licMsgEl.textContent = "Checkout opened in a new tab.";
+    else licMsgEl.textContent = (r && r.error) || "checkout failed";
+  });
+}
+
+loadLicense();
+
 render();
